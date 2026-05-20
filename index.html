@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CricFixture — IPL-Style Tournament Generator</title>
+<meta name="description" content="Generate professional IPL-style cricket tournament fixtures: round robin + playoffs, points table, export to PDF/Excel."/>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+<script src="script.js" defer></script>
+</head>
+<body>
+
+<!-- NAV -->
+<header class="nav">
+  <div class="brand">
+    <div class="logo">🏏</div>
+    <div>
+      <h1>CricFixture</h1>
+      <span>IPL-style tournament generator</span>
+    </div>
+  </div>
+  <nav class="nav-actions">
+    <button class="ghost" data-scroll="#setup">Setup</button>
+    <button class="ghost" data-scroll="#fixtures">Fixtures</button>
+    <button class="ghost" data-scroll="#standings">Points Table</button>
+    <button id="themeToggle" class="icon-btn" title="Toggle theme">🌙</button>
+  </nav>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-inner">
+    <span class="pill">⚡ Auto-generated • IPL playoff format</span>
+    <h2>Build a complete <span class="grad">cricket tournament</span> in seconds.</h2>
+    <p>Round robin scheduling, points table, qualifiers, eliminator and final — generated automatically. Export to PDF, Excel or print.</p>
+    <div class="hero-cta">
+      <button class="primary" data-scroll="#setup">Create Fixture</button>
+      <button class="ghost-outline" id="loadSample">Load Sample (IPL 10)</button>
+    </div>
+    <div class="hero-stats">
+      <div><strong id="statTeams">0</strong><span>Teams</span></div>
+      <div><strong id="statMatches">0</strong><span>Matches</span></div>
+      <div><strong id="statDays">0</strong><span>Match Days</span></div>
+    </div>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="ball"></div>
+    <div class="stump s1"></div><div class="stump s2"></div><div class="stump s3"></div>
+    <div class="bails"></div>
+  </div>
+</section>
+
+<!-- SETUP -->
+<section id="setup" class="container card-wrap">
+  <div class="card">
+    <h3>1. Tournament Details</h3>
+    <div class="grid-2">
+      <label>Tournament Name
+        <input id="tName" type="text" placeholder="e.g. Premier Cricket League 2026"/>
+      </label>
+      <label>Start Date
+        <input id="tStart" type="date"/>
+      </label>
+      <label>Matches per Day
+        <input id="tPerDay" type="number" min="1" max="4" value="1"/>
+      </label>
+      <label>Round Robin Rounds
+        <select id="tRounds">
+          <option value="1">Single (1)</option>
+          <option value="2" selected>Double (2)</option>
+          <option value="3">Triple (3)</option>
+        </select>
+      </label>
+      <label>Match Start Time
+        <input id="tTime" type="time" value="19:30"/>
+      </label>
+      <label>Rest Day Interval (every N days, 0=none)
+        <input id="tRest" type="number" min="0" value="0"/>
+      </label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>2. Teams</h3>
+    <p class="muted">Add at least 4 teams. Drag to reorder.</p>
+    <div class="team-input">
+      <input id="teamName" type="text" placeholder="Team name"/>
+      <input id="teamShort" type="text" placeholder="Short (e.g. MI)" maxlength="4"/>
+      <button class="primary" id="addTeam">+ Add</button>
+    </div>
+    <ul id="teamList" class="team-list"></ul>
+  </div>
+
+  <div class="card">
+    <h3>3. Venues <span class="optional">optional</span></h3>
+    <div class="team-input">
+      <input id="venueName" type="text" placeholder="Stadium / City"/>
+      <button class="primary" id="addVenue">+ Add</button>
+    </div>
+    <ul id="venueList" class="chip-list"></ul>
+  </div>
+
+  <div class="generate-row">
+    <button class="primary big" id="generateBtn">⚡ Generate Fixture</button>
+    <button class="ghost-outline" id="clearAll">Reset</button>
+  </div>
+</section>
+
+<!-- PROGRESS -->
+<section id="progress" class="container hidden">
+  <div class="card">
+    <div class="progress-head">
+      <h3 id="progressTitle">Tournament Progress</h3>
+      <span id="progressCount" class="muted"></span>
+    </div>
+    <div class="progress-bar"><div id="progressFill"></div></div>
+    <div id="nextMatch" class="next-match"></div>
+  </div>
+</section>
+
+<!-- FIXTURES -->
+<section id="fixtures" class="container hidden">
+  <div class="section-head">
+    <h3>Fixtures</h3>
+    <div class="tabs">
+      <button class="tab active" data-view="list">List</button>
+      <button class="tab" data-view="calendar">Calendar</button>
+    </div>
+  </div>
+  <div class="toolbar">
+    <input id="searchBox" type="text" placeholder="🔍 Search team or venue…"/>
+    <select id="stageFilter">
+      <option value="">All stages</option>
+      <option value="League">League</option>
+      <option value="Qualifier 1">Qualifier 1</option>
+      <option value="Eliminator">Eliminator</option>
+      <option value="Qualifier 2">Qualifier 2</option>
+      <option value="Final">Final</option>
+    </select>
+    <div class="spacer"></div>
+    <button class="ghost-outline" id="copyBtn">📋 Copy</button>
+    <button class="ghost-outline" id="pdfBtn">📄 PDF</button>
+    <button class="ghost-outline" id="xlsxBtn">📊 Excel</button>
+    <button class="ghost-outline" id="printBtn">🖨 Print</button>
+  </div>
+  <div id="fixtureList" class="fixture-grid"></div>
+  <div id="fixtureCalendar" class="calendar hidden"></div>
+</section>
+
+<!-- STANDINGS -->
+<section id="standings" class="container hidden">
+  <div class="section-head"><h3>Points Table</h3></div>
+  <div class="card scroll-x">
+    <table class="points">
+      <thead><tr>
+        <th>#</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>NR</th><th>Pts</th><th>Form</th>
+      </tr></thead>
+      <tbody id="pointsBody"></tbody>
+    </table>
+  </div>
+  <p class="muted small">Update results by clicking a match. Top 4 advance to playoffs.</p>
+</section>
+
+<!-- EDIT MATCH MODAL -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <h3 id="modalTitle">Edit Match</h3>
+    <div class="grid-2">
+      <label>Date<input id="mDate" type="date"/></label>
+      <label>Time<input id="mTime" type="time"/></label>
+      <label>Venue<input id="mVenue" type="text"/></label>
+      <label>Result
+        <select id="mResult">
+          <option value="">Not played</option>
+          <option value="A">Team A won</option>
+          <option value="B">Team B won</option>
+          <option value="NR">No Result</option>
+        </select>
+      </label>
+    </div>
+    <div class="modal-actions">
+      <button class="ghost-outline" id="modalCancel">Cancel</button>
+      <button class="primary" id="modalSave">Save</button>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">
+  <p>Built with 🏏 — All data stored locally in your browser.</p>
+</footer>
+
+<div id="toast" class="toast"></div>
+</body>
+</html>
